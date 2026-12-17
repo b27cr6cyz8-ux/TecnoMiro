@@ -123,8 +123,20 @@
   .nav-arrow svg{width:26px;height:26px}
   .nav-arrow:active{background:var(--acc);color:#031428}
   .swipe-hint{text-align:center;color:var(--mut);font-size:15.5px;margin:0 0 14px}
+  body{overflow-x:clip}
+  .swipe-wrap{position:relative}
+  .swipe-peek{position:absolute;top:0;bottom:0;width:48%;display:flex;flex-direction:column;
+    justify-content:center;gap:5px;padding:20px 8px;opacity:0;pointer-events:none}
+  .swipe-peek.prev{left:0;align-items:flex-start;text-align:left}
+  .swipe-peek.next{right:0;align-items:flex-end;text-align:right}
+  .swipe-peek .pk-arrow{font-size:38px;color:var(--acc);font-weight:800;line-height:1}
+  .swipe-peek .pk-sub{color:var(--mut);font-size:14.5px;font-weight:600}
+  .swipe-peek .pk-name{font-size:20px;font-weight:800;line-height:1.2}
   .sess-card{background:var(--card);border-radius:30px;padding:24px 12px 14px;text-align:center;
-    touch-action:pan-y;will-change:transform}
+    position:relative;z-index:1;touch-action:pan-y;will-change:transform;
+    -webkit-touch-callout:none;cursor:grab}
+  .sess-card *{touch-action:pan-y}
+  .sess-card:active{cursor:grabbing}
   @keyframes slide-next{from{transform:translateX(56px);opacity:.25}to{transform:translateX(0);opacity:1}}
   @keyframes slide-prev{from{transform:translateX(-56px);opacity:.25}to{transform:translateX(0);opacity:1}}
   .sess-card.slide-next{animation:slide-next .28s ease-out}
@@ -557,12 +569,21 @@ function renderSession(dir){
   var rec = recordFor(ex.name);
   var sets = session.data[ex.name];
 
+  var nEx = w.exercises.length;
+  var prevEx = w.exercises[(session.current-1+nEx)%nEx];
+  var nextEx = w.exercises[(session.current+1)%nEx];
   var html = '<div class="screen-head"><button class="back" id="bk" aria-label="Voltar">'+ICO.back+'</button>'
     + '<button class="finish" id="finish">✓ Encerrar</button></div>'
+    + '<div id="swipe-area">'
     + '<div class="act-nav"><button class="nav-arrow" id="ex-prev" aria-label="Exercício anterior">'+ICO.chevL+'</button>'
     + '<div class="act-tag"><span>ATIVIDADE '+(session.current+1)+' DE '+w.exercises.length+'</span></div>'
     + '<button class="nav-arrow" id="ex-next" aria-label="Próximo exercício">'+ICO.chevR+'</button></div>'
-    + '<p class="swipe-hint">Arraste para o lado para trocar de exercício<br>— máquina ocupada? Vai pra outro e volta depois.</p>'
+    + '<p class="swipe-hint">Arraste o cartão para o lado para trocar de exercício<br>— máquina ocupada? Joga pra esquerda, faz outro e volta depois.</p>'
+    + '<div class="swipe-wrap">'
+    + '<div class="swipe-peek prev" id="peek-prev" aria-hidden="true"><span class="pk-arrow">‹</span>'
+    +   '<span class="pk-sub">Anterior</span><span class="pk-name">'+esc(prevEx.name)+'</span></div>'
+    + '<div class="swipe-peek next" id="peek-next" aria-hidden="true"><span class="pk-arrow">›</span>'
+    +   '<span class="pk-sub">Próximo</span><span class="pk-name">'+esc(nextEx.name)+'</span></div>'
     + '<div class="sess-card'+(dir>0?" slide-next":dir<0?" slide-prev":"")+'" id="sess-card">'
     + (ex.super ? '<div><span class="super-tag">SUPER-SÉRIE</span></div>' : '')
     + '<div class="group">'+esc(ex.group)+'</div>'
@@ -586,7 +607,7 @@ function renderSession(dir){
 
   html += '<div id="rest-slot"></div>'
     + '<button class="hist-link" id="hist">'+ICO.hist+'HISTÓRICO DA ATIVIDADE</button>'
-    + '</div>'
+    + '</div></div></div>'
     + '<div class="sess-foot"><div class="meta"><b>'+w.name+'</b>'
     +   '<span class="clock" id="clock">00:00</span></div>'
     + '<div class="segs">' + w.exercises.map(function(e, i){
@@ -629,7 +650,7 @@ function renderSession(dir){
   document.querySelectorAll("[data-goto]").forEach(function(b){
     b.onclick = function(){ goExercise(+b.getAttribute("data-goto")); };
   });
-  attachSwipe($("#sess-card"));
+  attachSwipe($("#sess-card"), $("#swipe-area"));
 }
 /* troca de exercício a qualquer hora, sem perder o que já foi preenchido */
 function goExercise(idx){
@@ -641,41 +662,80 @@ function goExercise(idx){
   saveDraft();
   renderSession(dir);
 }
-function attachSwipe(card){
+function attachSwipe(card, area){
   if(!card) return;
-  var startX = 0, startY = 0, dx = 0, dragging = false, horizontal = false;
-  card.addEventListener("touchstart", function(e){
-    if(e.target.closest("input,button,select,textarea")) { dragging = false; return; }
-    var t = e.touches[0];
-    startX = t.clientX; startY = t.clientY; dx = 0;
-    dragging = true; horizontal = false;
+  area = area || card;
+  var peekPrev = $("#peek-prev"), peekNext = $("#peek-next");
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var startX = 0, startY = 0, dx = 0, dy = 0, startT = 0;
+  var active = false, locked = false, pointerId = null, suppressClick = false;
+
+  /* O gesto vale em qualquer ponto do cartão — inclusive começando em cima
+     dos campos de reps/carga e dos botões, que ocupam quase todo o cartão.
+     Toque parado continua sendo toque (digitar, marcar série); só vira
+     arrasto quando o dedo anda de lado. Rolagem vertical segue normal. */
+  area.addEventListener("pointerdown", function(e){
+    if(e.pointerType === "mouse" && e.button !== 0) return;
+    active = true; locked = false; dx = 0; dy = 0;
+    pointerId = e.pointerId;
+    startX = e.clientX; startY = e.clientY; startT = Date.now();
     card.style.transition = "none";
-  }, { passive:true });
-  card.addEventListener("touchmove", function(e){
-    if(!dragging) return;
-    var t = e.touches[0];
-    dx = t.clientX - startX;
-    var dy = t.clientY - startY;
-    if(!horizontal && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) horizontal = true;
-    if(horizontal){
-      e.preventDefault();                        // segura a rolagem só no arrasto lateral
-      var shift = Math.max(-110, Math.min(110, dx * 0.45));
-      card.style.transform = "translateX(" + shift + "px)";
-      card.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 420));
+  });
+  area.addEventListener("pointermove", function(e){
+    if(!active || e.pointerId !== pointerId) return;
+    dx = e.clientX - startX;
+    dy = e.clientY - startY;
+    if(!locked){
+      if(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2){
+        locked = true;
+        if(document.activeElement && document.activeElement.blur)
+          document.activeElement.blur();          // fecha o teclado ao arrastar
+        try{ area.setPointerCapture(pointerId); }catch(err){}
+      } else if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){
+        active = false;                            // é rolagem vertical, deixa rolar
+        return;
+      } else return;
     }
-  }, { passive:false });
-  function endSwipe(){
-    if(!dragging) return;
-    dragging = false;
-    card.style.transition = "transform .22s ease, opacity .22s ease";
-    card.style.transform = ""; card.style.opacity = "";
-    if(horizontal && Math.abs(dx) >= 55){
-      goExercise(session.current + (dx < 0 ? 1 : -1));   // arrasta p/ esquerda = próximo
+    e.preventDefault();
+    var w = card.offsetWidth || 320;
+    var shift = Math.max(-w * 0.85, Math.min(w * 0.85, dx));   // segue o dedo 1:1
+    card.style.transform = "translateX(" + shift + "px) rotate(" + (shift / 55) + "deg)";
+    var p = Math.min(1, Math.abs(dx) / 90);
+    if(peekNext) peekNext.style.opacity = dx < 0 ? String(p) : "0";
+    if(peekPrev) peekPrev.style.opacity = dx > 0 ? String(p) : "0";
+  });
+  function finish(e, cancelled){
+    if(!active || (e && e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+    active = false;
+    if(!locked){ card.style.transition = ""; return; }
+    suppressClick = true;                          // arrasto não vira clique no botão/campo
+    setTimeout(function(){ suppressClick = false; }, 400);
+    var dt = Math.max(1, Date.now() - startT);
+    var flick = Math.abs(dx) > 24 && Math.abs(dx) / dt > 0.45;
+    var commit = cancelled ? Math.abs(dx) >= 48 : (Math.abs(dx) >= 48 || flick);
+    if(commit){
+      var dir = dx < 0 ? 1 : -1;                   // esquerda = próximo, direita = anterior
+      if(reduceMotion){ goExercise(session.current + dir); return; }
+      var w = card.offsetWidth || 320;
+      card.style.transition = "transform .2s ease-in, opacity .2s ease-in";
+      card.style.transform = "translateX(" + (-dir * w * 1.05) + "px) rotate(" + (-dir * 4) + "deg)";
+      card.style.opacity = "0.15";
+      setTimeout(function(){ goExercise(session.current + dir); }, 190);
+    } else {
+      card.style.transition = "transform .25s cubic-bezier(.2,1.4,.4,1), opacity .2s ease";
+      card.style.transform = ""; card.style.opacity = "";
+      if(peekNext) peekNext.style.opacity = "0";
+      if(peekPrev) peekPrev.style.opacity = "0";
     }
-    dx = 0; horizontal = false;
+    dx = 0; dy = 0; locked = false;
   }
-  card.addEventListener("touchend", endSwipe);
-  card.addEventListener("touchcancel", endSwipe);
+  area.addEventListener("pointerup", function(e){ finish(e, false); });
+  area.addEventListener("pointercancel", function(e){ finish(e, true); });
+  area.addEventListener("click", function(e){
+    if(suppressClick){ e.preventDefault(); e.stopPropagation(); suppressClick = false; }
+  }, true);
+  area.addEventListener("dragstart", function(e){ e.preventDefault(); });
 }
 function toggleSet(i){
   var ex = curExercise(), st = session.data[ex.name][i];
