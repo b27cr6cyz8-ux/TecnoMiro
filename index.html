@@ -116,10 +116,22 @@
     letter-spacing:.08em;border-radius:999px;padding:6px 13px;margin-bottom:12px}
 
   /* ---------- session ---------- */
-  .act-tag{text-align:center;margin:2px 0 14px}
+  .act-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px 0 8px}
   .act-tag span{background:var(--card);border-radius:999px;padding:8px 18px;font-weight:800;
-    letter-spacing:.06em;font-size:15px}
-  .sess-card{background:var(--card);border-radius:30px;padding:24px 12px 14px;text-align:center}
+    letter-spacing:.06em;font-size:15px;display:inline-block}
+  .nav-arrow{width:52px;height:52px;border-radius:50%;background:#123650;display:grid;place-items:center;flex:none}
+  .nav-arrow svg{width:26px;height:26px}
+  .nav-arrow:active{background:var(--acc);color:#031428}
+  .swipe-hint{text-align:center;color:var(--mut);font-size:15.5px;margin:0 0 14px}
+  .sess-card{background:var(--card);border-radius:30px;padding:24px 12px 14px;text-align:center;
+    touch-action:pan-y;will-change:transform}
+  @keyframes slide-next{from{transform:translateX(56px);opacity:.25}to{transform:translateX(0);opacity:1}}
+  @keyframes slide-prev{from{transform:translateX(-56px);opacity:.25}to{transform:translateX(0);opacity:1}}
+  .sess-card.slide-next{animation:slide-next .28s ease-out}
+  .sess-card.slide-prev{animation:slide-prev .28s ease-out}
+  @media (prefers-reduced-motion:reduce){
+    .sess-card.slide-next,.sess-card.slide-prev{animation:none}
+  }
   .sess-card .group{color:var(--mut);font-size:17px}
   .sess-card h3{font-size:31px;line-height:1.15;margin:8px 4px 12px;font-weight:800;letter-spacing:-.01em}
   .sess-card .note{color:var(--mut);font-size:16px;margin:-4px 8px 12px}
@@ -160,8 +172,9 @@
   .sess-foot .meta{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .sess-foot .meta b{font-size:19px}
   .sess-foot .meta .clock{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-  .segs{display:flex;gap:6px;margin-bottom:14px}
-  .segs i{flex:1;height:7px;border-radius:99px;background:#1c3a54}
+  .segs{display:flex;gap:6px;margin-bottom:8px}
+  .segs button{flex:1;min-height:30px;display:flex;align-items:center;padding:0}
+  .segs i{flex:1;height:7px;border-radius:99px;background:#1c3a54;display:block}
   .segs i.done{background:var(--acc)}
   .segs i.cur{background:#fff}
   .segs i.skipped{background:#4a2e38}
@@ -209,6 +222,8 @@
   .backup{display:flex;gap:10px;margin-top:12px}
   .backup button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:999px;
     padding:15px 6px;font-weight:700;font-size:16px}
+  .btn-reset{width:100%;background:#3a1d1b;border:1px solid #6b322e;color:var(--red);border-radius:999px;
+    padding:16px;font-weight:800;font-size:17px;margin-top:12px}
 
   /* finish */
   .finish-hero{text-align:center;padding:34px 20px 8px}
@@ -275,7 +290,8 @@ var WORKOUTS = [
   ]}
 ];
 var REST_SEC = 45;
-var DB_KEY = "tecnomiro:v1", DRAFT_KEY = "tecnomiro:draft";
+/* v2: registros de teste zerados — o app começa limpo nesta versão */
+var DB_KEY = "tecnomiro:v2", DRAFT_KEY = "tecnomiro:draft:v2";
 
 /* ================= armazenamento no aparelho ================= */
 function loadDB(){
@@ -392,7 +408,9 @@ var ICO = {
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>',
   star:'<svg viewBox="0 0 24 24" fill="#031428"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
   hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6"/><path d="M3.5 12H8M12 7.5V12l3 2"/></svg>',
-  trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="#031428" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z"/></svg>'
+  trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="#031428" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z"/></svg>',
+  chevL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5L7 12l7.5 7.5"/></svg>',
+  chevR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4.5L17 12l-7.5 7.5"/></svg>'
 };
 
 /* ================= estado da tela ================= */
@@ -531,7 +549,7 @@ function curExercise(){
   var w = workoutById(session.workoutId);
   return w.exercises[session.current];
 }
-function renderSession(){
+function renderSession(dir){
   clearTimers(); view = "session";
   var w = workoutById(session.workoutId);
   var ex = curExercise();
@@ -541,8 +559,11 @@ function renderSession(){
 
   var html = '<div class="screen-head"><button class="back" id="bk" aria-label="Voltar">'+ICO.back+'</button>'
     + '<button class="finish" id="finish">✓ Encerrar</button></div>'
+    + '<div class="act-nav"><button class="nav-arrow" id="ex-prev" aria-label="Exercício anterior">'+ICO.chevL+'</button>'
     + '<div class="act-tag"><span>ATIVIDADE '+(session.current+1)+' DE '+w.exercises.length+'</span></div>'
-    + '<div class="sess-card">'
+    + '<button class="nav-arrow" id="ex-next" aria-label="Próximo exercício">'+ICO.chevR+'</button></div>'
+    + '<p class="swipe-hint">Arraste para o lado para trocar de exercício<br>— máquina ocupada? Vai pra outro e volta depois.</p>'
+    + '<div class="sess-card'+(dir>0?" slide-next":dir<0?" slide-prev":"")+'" id="sess-card">'
     + (ex.super ? '<div><span class="super-tag">SUPER-SÉRIE</span></div>' : '')
     + '<div class="group">'+esc(ex.group)+'</div>'
     + '<h3>'+esc(ex.name)+'</h3>'
@@ -570,8 +591,8 @@ function renderSession(){
     +   '<span class="clock" id="clock">00:00</span></div>'
     + '<div class="segs">' + w.exercises.map(function(e, i){
         var doneEx = session.data[e.name].some(function(s){ return s.done; });
-        var cls = i===session.current ? "cur" : (session.skipped[e.name] ? "skipped" : (doneEx ? "done" : ""));
-        return '<i class="'+cls+'"></i>';
+        var cls = i===session.current ? "cur" : (doneEx ? "done" : (session.skipped[e.name] ? "skipped" : ""));
+        return '<button data-goto="'+i+'" aria-label="Ir para '+esc(e.name)+'"><i class="'+cls+'"></i></button>';
       }).join("") + '</div>'
     + '<div class="sess-actions"><button class="btn-skip" id="skip">✕ Pular</button>'
     + '<button class="btn-complete" id="complete">✓ Completar atividade</button></div>'
@@ -603,6 +624,58 @@ function renderSession(){
   $("#skip").onclick = skipExercise;
   $("#complete").onclick = completeExercise;
   $("#hist").onclick = function(){ showExerciseHistory(ex.name); };
+  $("#ex-prev").onclick = function(){ goExercise(session.current-1); };
+  $("#ex-next").onclick = function(){ goExercise(session.current+1); };
+  document.querySelectorAll("[data-goto]").forEach(function(b){
+    b.onclick = function(){ goExercise(+b.getAttribute("data-goto")); };
+  });
+  attachSwipe($("#sess-card"));
+}
+/* troca de exercício a qualquer hora, sem perder o que já foi preenchido */
+function goExercise(idx){
+  var w = workoutById(session.workoutId), n = w.exercises.length;
+  var target = ((idx % n) + n) % n;              // gira: do último volta pro primeiro
+  if(target === session.current) return;
+  var dir = (idx > session.current || (session.current === n-1 && target === 0)) ? 1 : -1;
+  session.current = target;
+  saveDraft();
+  renderSession(dir);
+}
+function attachSwipe(card){
+  if(!card) return;
+  var startX = 0, startY = 0, dx = 0, dragging = false, horizontal = false;
+  card.addEventListener("touchstart", function(e){
+    if(e.target.closest("input,button,select,textarea")) { dragging = false; return; }
+    var t = e.touches[0];
+    startX = t.clientX; startY = t.clientY; dx = 0;
+    dragging = true; horizontal = false;
+    card.style.transition = "none";
+  }, { passive:true });
+  card.addEventListener("touchmove", function(e){
+    if(!dragging) return;
+    var t = e.touches[0];
+    dx = t.clientX - startX;
+    var dy = t.clientY - startY;
+    if(!horizontal && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) horizontal = true;
+    if(horizontal){
+      e.preventDefault();                        // segura a rolagem só no arrasto lateral
+      var shift = Math.max(-110, Math.min(110, dx * 0.45));
+      card.style.transform = "translateX(" + shift + "px)";
+      card.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 420));
+    }
+  }, { passive:false });
+  function endSwipe(){
+    if(!dragging) return;
+    dragging = false;
+    card.style.transition = "transform .22s ease, opacity .22s ease";
+    card.style.transform = ""; card.style.opacity = "";
+    if(horizontal && Math.abs(dx) >= 55){
+      goExercise(session.current + (dx < 0 ? 1 : -1));   // arrasta p/ esquerda = próximo
+    }
+    dx = 0; horizontal = false;
+  }
+  card.addEventListener("touchend", endSwipe);
+  card.addEventListener("touchcancel", endSwipe);
 }
 function toggleSet(i){
   var ex = curExercise(), st = session.data[ex.name][i];
@@ -614,7 +687,7 @@ function toggleSet(i){
     }
     if(!st.reps) st.reps = ex.sets[i].split(" a ").pop();
     if(!st.load) st.load = "0";
-    st.done = true; saveDraft();
+    st.done = true; delete session.skipped[ex.name]; saveDraft();
     renderSessionKeepScroll();
     startRest();
   } else {
@@ -698,14 +771,40 @@ function completeExercise(){
 }
 function skipExercise(){
   var ex = curExercise();
-  session.skipped[ex.name] = true;
+  var anyDone = session.data[ex.name].some(function(s){ return s.done; });
+  if(!anyDone) session.skipped[ex.name] = true;
   advance();
 }
+function exerciseDone(e){ return session.data[e.name].some(function(s){ return s.done; }); }
+/* depois de completar/pular, vai pro próximo exercício pendente, girando a lista —
+   assim dá pra fazer fora de ordem (máquina ocupada) e voltar depois */
 function advance(){
   rest = null;
-  var w = workoutById(session.workoutId);
-  if(session.current >= w.exercises.length-1){ finishSession(); return; }
-  session.current++; saveDraft(); renderSession();
+  var w = workoutById(session.workoutId), n = w.exercises.length;
+  for(var step=1; step<=n; step++){
+    var idx = (session.current + step) % n, e = w.exercises[idx];
+    if(!exerciseDone(e) && !session.skipped[e.name]){
+      session.current = idx; saveDraft(); renderSession(1); return;
+    }
+  }
+  /* nada pendente: se sobrou exercício pulado, oferece voltar antes de encerrar */
+  var skippedIdx = -1;
+  for(var i=0;i<n;i++){
+    if(session.skipped[w.exercises[i].name] && !exerciseDone(w.exercises[i])){ skippedIdx = i; break; }
+  }
+  saveDraft();
+  if(skippedIdx < 0){ finishSession(); return; }
+  var skippedName = w.exercises[skippedIdx].name;
+  showModal('<h3>Faltou um exercício</h3><p>Você pulou <b style="color:#fff">'+esc(skippedName)
+    +'</b>. Quer voltar pra ele agora ou encerrar o treino?</p>'
+    + '<button class="opt primary" id="m-back-ex">Voltar para '+esc(skippedName)+'</button>'
+    + '<button class="opt" id="m-end">Encerrar treino</button>');
+  $("#m-back-ex").onclick = function(){
+    closeModal();
+    delete session.skipped[skippedName];
+    session.current = skippedIdx; saveDraft(); renderSession(-1);
+  };
+  $("#m-end").onclick = function(){ closeModal(); finishSession(); };
 }
 function askFinish(){
   var doneCount = 0;
@@ -911,7 +1010,8 @@ function renderProgress(){
     + '<p style="color:var(--mut);margin:0 4px;font-size:16px">Os registros ficam salvos neste celular. '
     + 'Exporte um arquivo de vez em quando pra não perder o histórico se trocar de aparelho.</p>'
     + '<div class="backup"><button id="export">⬇ Exportar backup</button>'
-    + '<button id="import">⬆ Importar backup</button></div>';
+    + '<button id="import">⬆ Importar backup</button></div>'
+    + '<button class="btn-reset" id="reset-all">Zerar todos os registros</button>';
 
   $("#app").innerHTML = html;
   window.scrollTo(0,0);
@@ -941,6 +1041,18 @@ function renderProgress(){
   });
   $("#export").onclick = exportBackup;
   $("#import").onclick = function(){ $("#import-file").click(); };
+  $("#reset-all").onclick = function(){
+    showModal('<h3>Zerar todos os registros?</h3><p>Apaga o histórico inteiro, a frequência e qualquer treino em andamento neste celular. Não dá pra desfazer — se quiser guardar, exporte o backup antes.</p>'
+      + '<button class="opt danger" id="m-reset">Zerar tudo</button>'
+      + '<button class="opt" id="m-keep-all">Manter registros</button>');
+    $("#m-reset").onclick = function(){
+      db.sessions = []; saveDB();
+      session = null; rest = null; saveDraft();
+      selectedId = "t1"; openSessionId = null; calOffset = 0;
+      closeModal(); renderHome(); toast("Registros zerados. Bora começar do zero, Mirão!");
+    };
+    $("#m-keep-all").onclick = closeModal;
+  };
 }
 function exportBackup(){
   var blob = new Blob([JSON.stringify({ app:"TecnoMiro", exportedAt:new Date().toISOString(), sessions:db.sessions }, null, 2)],
